@@ -3,16 +3,16 @@ import { expect, test } from "@playwright/test";
 import { gotoHydrated } from "./hydration";
 
 test("home page renders with its landmarks", async ({ page }) => {
-  await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: "taskboard48-web" })).toBeVisible();
+  const response = await page.goto("/");
+  expect(response?.status()).toBe(200);
+  await expect(page.getByRole("heading", { level: 1, name: "Tasks" })).toBeVisible();
+  await expect(page.getByLabel("Title")).toBeVisible();
   await expect(page.getByRole("banner")).toBeVisible();
   await expect(page.getByRole("main")).toHaveAttribute("id", "main-content");
   await expect(page.getByRole("contentinfo")).toBeVisible();
 });
 
-test("the health endpoint is linked and answers", async ({ page, request }) => {
-  await page.goto("/");
-  await expect(page.getByRole("link", { name: "Check health" })).toHaveAttribute("href", "/api/health");
+test("the health endpoint answers", async ({ request }) => {
   expect((await request.get("/api/health")).ok()).toBeTruthy();
 });
 
