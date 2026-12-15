@@ -12,3 +12,17 @@ test("the root page loads at the base URL @smoke", async ({ page }) => {
   await gotoHydrated(page, "/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
+
+test("the task page shows the list @smoke", async ({ page }) => {
+  await gotoHydrated(page, "/");
+  await expect(page.getByRole("heading", { level: 2, name: "All tasks" })).toBeVisible();
+  await expect(page.getByText("Tasks could not be loaded")).toHaveCount(0);
+});
+
+test("a created task appears in the list @smoke @writes", async ({ page }) => {
+  const title = `smoke-${crypto.randomUUID()}`;
+  await gotoHydrated(page, "/");
+  await page.getByLabel("Title").fill(title);
+  await page.getByRole("button", { name: "Add task" }).click();
+  await expect(page.getByText(title)).toBeVisible();
+});
