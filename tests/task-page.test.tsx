@@ -71,6 +71,47 @@ function submit() {
 
 const allTasks = () => within(screen.getByRole("region", { name: "All tasks" }));
 
+// Fake timers do not reach the native AbortSignal.timeout, so it is replaced by a signal that
+// aborts through the (fake) setTimeout after the requested milliseconds. The fetch hangs until
+// its signal aborts, then rejects like a real fetch does.
+function stubHangingFetch() {
+  const timeouts: number[] = [];
+  vi.spyOn(AbortSignal, "timeout").mockImplementation((ms: number) => {
+    timeouts.push(ms);
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(new DOMException("The operation timed out.", "TimeoutError")), ms);
+    return controller.signal;
+  });
+  const state = { aborted: false, signals: 0 };
+  stubFetch(
+    (c) =>
+      new Promise<Response>((_resolve, reject) => {
+        const signal = c.init?.signal;
+        if (!signal) return; // no timeout at all: hangs for ever
+        state.signals += 1;
+        signal.addEventListener("abort", () => {
+          state.aborted = true;
+          reject(signal.reason);
+        });
+      }),
+  );
+  return { state, timeouts };
+}
+
+async function expectAbortsAt5s(run: () => Promise<unknown>, state: { aborted: boolean }) {
+  let settled = false;
+  const pending = run().finally(() => {
+    settled = true;
+  });
+  await vi.advanceTimersByTimeAsync(4999);
+  expect(state.aborted).toBe(false);
+  expect(settled).toBe(false);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(state.aborted).toBe(true);
+  await pending;
+  expect(settled).toBe(true);
+}
+
 beforeEach(() => {
   vi.stubEnv("TASK_API_URL", API);
 });
@@ -296,6 +337,27 @@ describe("AC-001.5 listing failures", () => {
     expect(calls[0].init?.signal).toBeInstanceOf(AbortSignal);
   });
 
+  it("AC-001.5 the list request is aborted at 5 seconds, not before, and the page still renders", async () => {
+    const { default: HomePage } = await load("app/page");
+    vi.useFakeTimers();
+    try {
+      const { state, timeouts } = stubHangingFetch();
+      let element: Awaited<ReturnType<typeof HomePage>> | undefined;
+      await expectAbortsAt5s(async () => {
+        element = await HomePage();
+      }, state);
+      expect(timeouts).toEqual([5000]);
+      expect(calls[0].method).toBe("GET");
+      vi.useRealTimers();
+      render(element);
+      expect(screen.getByText(LOAD_FAILED)).toBeInTheDocument();
+      expect(titleInput()).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
+  });
+
   it("AC-001.5 TASK_API_URL unset behaves as unreachable and the page still renders", async () => {
     vi.stubEnv("TASK_API_URL", "");
     stubFetch(() => json([]));
@@ -353,6 +415,24 @@ describe("AC-001.6 save failures", () => {
     await allTasks().findByText("Retry");
     expect(posts()).toHaveLength(2);
     await waitFor(() => expect(screen.getByRole("alert")).toBeEmptyDOMElement());
+  });
+
+  it("AC-001.6 the POST is aborted at 5 seconds, not before, and the action returns failed", async () => {
+    const { createTaskAction } = await load("app/actions");
+    vi.useFakeTimers();
+    try {
+      const { state, timeouts } = stubHangingFetch();
+      let result: unknown;
+      await expectAbortsAt5s(async () => {
+        result = await createTaskAction({ title: "Slow", due_date: "" });
+      }, state);
+      expect(timeouts).toEqual([5000]);
+      expect(posts()).toHaveLength(1);
+      expect(result).toEqual({ status: "failed" });
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
   });
 
   it("AC-001.6 the Server Action returns failed instead of throwing", async () => {
