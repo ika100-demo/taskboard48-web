@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -152,6 +154,17 @@ describe("AC-001.2 create a task", () => {
     expect(dueInput()).toHaveAttribute("type", "date");
     expect(dueInput()).not.toHaveAttribute("min");
   });
+
+  it.each(["task-board", "task-form"])(
+    "AC-001.2 the browser sends no request to the Task API: client component %s never uses fetch or TASK_API_URL",
+    (name) => {
+      const source = readFileSync(`${ROOT}/app/_components/${name}.tsx`, "utf8");
+      expect(source).toMatch(/^\s*["']use client["']/);
+      expect(source).not.toMatch(/\bfetch\b/);
+      expect(source).not.toContain("TASK_API_URL");
+      expect(source).not.toMatch(/lib\/task-api/);
+    },
+  );
 
   it("AC-001.2 the Server Action creates the task through the Task API only", async () => {
     stubFetch(() => json({ id: "n3", title: "Via action", due_date: null }, 201));
