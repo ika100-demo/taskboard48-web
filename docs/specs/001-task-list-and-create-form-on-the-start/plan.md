@@ -10,6 +10,7 @@ tasks:
     covers: [AC-001.1, AC-001.2, AC-001.3, AC-001.4, AC-001.5, AC-001.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: Task board, form and list client components with their styles
     files: [app/_components/task-board.tsx, app/_components/task-form.tsx, app/_components/task-list.tsx, app/globals.css, tests/task-board.test.tsx]

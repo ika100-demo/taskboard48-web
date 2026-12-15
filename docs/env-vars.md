@@ -16,6 +16,12 @@ Configuration is read exclusively from environment variables. Defaults below are
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | _(unset — tracing disabled)_ | OTLP endpoint; when set, `instrumentation.ts` enables OpenTelemetry tracing. |
 | `OTEL_SERVICE_NAME` | `taskboard48-web` | Service name reported in traces. |
 
+## Task API
+
+| Variable | Default | Description |
+|---|---|---|
+| `TASK_API_URL` | _(unset: listing and creating fail as "unreachable")_ | Base URL of the Task API, server side only; in-cluster `http://taskboard48-api`, wired by the system's gitops repo. Never a `NEXT_PUBLIC_` variable. |
+
 ## Public (browser-exposed)
 
 Variables prefixed `NEXT_PUBLIC_` are inlined into the client bundle at build time. Never put secrets in them.
